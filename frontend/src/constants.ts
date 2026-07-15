@@ -5,6 +5,9 @@ export const HOME_PATH = "/plugin/agent-office";
 export const REFRESH_INTERVALS = [1000, 3000, 10000] as const;
 export const DEFAULT_REFRESH_INTERVAL = 3000;
 
+// Approval state is global and changes less frequently than runtime status.
+export const APPROVAL_REFRESH_INTERVAL = 10000;
+
 // When the browser tab is hidden, poll far less frequently to save resources.
 export const HIDDEN_REFRESH_INTERVAL = 30000;
 

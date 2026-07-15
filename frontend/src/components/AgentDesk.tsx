@@ -2,6 +2,7 @@ import { useAvatar } from "../hooks/useAvatar";
 import { agentColor, avatarInitial } from "../lib/avatar";
 import { useLocale, t } from "../lib/locale";
 import { screenGifFor } from "../lib/screenGif";
+import { displayStatusFor } from "../lib/status";
 import { React } from "../lib/ui";
 import type { AgentView } from "../types";
 import { StatusMeta, StatusPill } from "./StatusBadge";
@@ -15,6 +16,7 @@ interface AgentDeskProps {
 }
 
 const STATUS_DOT: Record<string, string> = {
+  approval: "#f5b84b",
   running: "#2dd4a7",
   idle: "#9aa1b2",
   disabled: "#cbd2dd",
@@ -29,13 +31,14 @@ export function AgentDesk({
 }: AgentDeskProps) {
   const locale = useLocale();
   const { status, running_task_count } = view.runtime;
+  const displayStatus = displayStatusFor(view);
   const image = useAvatar(view.id);
   const color = agentColor(view.id);
   const gif = screenGifFor(status);
 
   const cardClass = [
     "ao-card",
-    `ao-card--${status}`,
+    `ao-card--${displayStatus}`,
     isManager ? "ao-card--manager" : "",
   ]
     .filter(Boolean)
@@ -58,6 +61,12 @@ export function AgentDesk({
 
       {running_task_count > 0 ? (
         <div className="ao-taskbadge">{running_task_count}</div>
+      ) : null}
+
+      {displayStatus === "approval" ? (
+        <div className="ao-approvalbadge" title={t(locale, "statusApproval")}>
+          {view.approval && view.approval.count > 1 ? view.approval.count : "!"}
+        </div>
       ) : null}
 
       {incomingFrom.length > 0 ? (
@@ -98,7 +107,7 @@ export function AgentDesk({
             </div>
             <div
               className="ao-char__status-dot"
-              style={{ background: STATUS_DOT[status] ?? "#cbd2dd" }}
+              style={{ background: STATUS_DOT[displayStatus] ?? "#cbd2dd" }}
             />
           </div>
         </div>

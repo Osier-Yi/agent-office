@@ -1,7 +1,7 @@
 {
   "id": "agent-office",
   "name": "Agent Office",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "general",
   "description": "A virtual office dashboard that visualizes every agent's live status — who is busy, for how long, and what they just finished — with team-shared avatars and dispatch flight paths.",
   "description_i18n": {

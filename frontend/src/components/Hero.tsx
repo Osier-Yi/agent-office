@@ -1,6 +1,7 @@
 import { formatDuration } from "../lib/format";
 import { useLocale, t } from "../lib/locale";
 import { officeBackground } from "../lib/scene";
+import { displayStatusFor } from "../lib/status";
 import { React, Segmented } from "../lib/ui";
 import type { AgentView } from "../types";
 
@@ -28,10 +29,15 @@ export function Hero({
   now,
 }: HeroProps) {
   const locale = useLocale();
-  const running = agents.filter((a) => a.runtime.status === "running").length;
-  const idle = agents.filter((a) => a.runtime.status === "idle").length;
+  const approval = agents.filter(
+    (a) => displayStatusFor(a) === "approval",
+  ).length;
+  const running = agents.filter(
+    (a) => displayStatusFor(a) === "running",
+  ).length;
+  const idle = agents.filter((a) => displayStatusFor(a) === "idle").length;
   const disabled = agents.filter(
-    (a) => a.runtime.status === "disabled",
+    (a) => displayStatusFor(a) === "disabled",
   ).length;
 
   const art = officeBackground();
@@ -62,6 +68,13 @@ export function Hero({
               style={{ background: "#2dd4a7" }}
             />
             {t(locale, "chipBusy")} <b>{running}</b>
+          </span>
+          <span className="ao-chip ao-chip--approval">
+            <span
+              className="ao-chip__dot"
+              style={{ background: "#f5b84b" }}
+            />
+            {t(locale, "chipApproval")} <b>{approval}</b>
           </span>
           <span className="ao-chip ao-chip--idle">
             <span

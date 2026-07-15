@@ -3,6 +3,7 @@ import type {
   AgentSummary,
   ChatHistory,
   ChatSpec,
+  PendingApproval,
 } from "../types";
 import { host } from "./ui";
 
@@ -31,6 +32,14 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 export async function listAgents(): Promise<AgentSummary[]> {
   const data = await api<{ agents: AgentSummary[] }>("/agents");
   return data.agents ?? [];
+}
+
+/** List pending tool approvals across agents (available in QwenPaw 1.1.x+). */
+export async function listApprovals(): Promise<PendingApproval[]> {
+  const data = await api<{ pending_approvals?: PendingApproval[] }>(
+    "/approval/list",
+  );
+  return Array.isArray(data.pending_approvals) ? data.pending_approvals : [];
 }
 
 /** Fetch a single agent's live runtime status. */

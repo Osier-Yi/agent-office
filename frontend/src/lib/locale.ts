@@ -101,6 +101,7 @@ const messages = {
 
     // Status chips
     chipBusy: "Busy",
+    chipApproval: "Approval",
     chipIdle: "Idle",
     chipOff: "Off",
 
@@ -115,12 +116,15 @@ const messages = {
 
     // Status labels
     statusRunning: "Busy",
+    statusApproval: "Approval",
     statusIdle: "Idle",
     statusDisabled: "Disabled",
     staleHint: " · offline?",
     metaResting: "Resting",
     metaBusyFor: "Busy for {dur}",
     metaWorking: "Working",
+    metaApprovalFor: "Approval wait {dur}",
+    metaApprovalNow: "Waiting for approval",
     metaFinished: "Finished {ago} ago",
     metaWaiting: "Waiting for work",
 
@@ -172,6 +176,7 @@ const messages = {
     heroSubtitle: "看看团队里谁在忙、谁在摸鱼，以及刚刚完成了什么 ✨",
 
     chipBusy: "忙碌",
+    chipApproval: "待审批",
     chipIdle: "空闲",
     chipOff: "休息",
 
@@ -183,12 +188,15 @@ const messages = {
     noAgents: "还没有任何智能体",
 
     statusRunning: "忙碌中",
+    statusApproval: "待审批",
     statusIdle: "空闲",
     statusDisabled: "已禁用",
     staleHint: " · 离线?",
     metaResting: "休息中",
     metaBusyFor: "已忙 {dur}",
     metaWorking: "正在工作",
+    metaApprovalFor: "待审批 {dur}",
+    metaApprovalNow: "等待审批",
     metaFinished: "{ago}前完成",
     metaWaiting: "等待派活",
 

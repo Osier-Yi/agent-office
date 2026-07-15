@@ -1,12 +1,18 @@
 import {
+  APPROVAL_REFRESH_INTERVAL,
   DEFAULT_REFRESH_INTERVAL,
   HIDDEN_REFRESH_INTERVAL,
   RECENT_COLLAB_WINDOW,
 } from "../constants";
-import { getAgentStatus, listAgentChats, listAgents } from "../lib/api";
+import {
+  getAgentStatus,
+  listAgentChats,
+  listAgents,
+  listApprovals,
+} from "../lib/api";
 import { collabEdgesFromChats, type CollabEdge } from "../lib/session";
 import { React } from "../lib/ui";
-import type { AgentStatus, AgentView } from "../types";
+import type { AgentApprovalSummary, AgentStatus, AgentView } from "../types";
 
 const IDLE_STATUS: AgentStatus = {
   status: "idle",
@@ -38,30 +44,134 @@ export function useAgentStatuses(
   const [error, setError] = React.useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = React.useState<number | null>(null);
   const [tick, setTick] = React.useState(0);
+  const approvalsRef = React.useRef<Record<string, AgentApprovalSummary>>({});
+  const approvalsFetchedAtRef = React.useRef(0);
 
-  const refresh = React.useCallback(() => setTick((value) => value + 1), []);
+  const refresh = React.useCallback(() => {
+    approvalsFetchedAtRef.current = 0;
+    setTick((value) => value + 1);
+  }, []);
 
   React.useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
+    function createdAtMs(value: unknown): number | null {
+      if (typeof value === "number" && Number.isFinite(value)) {
+        return value > 1_000_000_000_000 ? value : value * 1000;
+      }
+      if (typeof value === "string" && value.trim()) {
+        const numeric = Number(value);
+        if (Number.isFinite(numeric)) return createdAtMs(numeric);
+        const parsed = Date.parse(value);
+        if (Number.isFinite(parsed)) return parsed;
+      }
+      return null;
+    }
+
+    function severityRank(value: string | undefined): number {
+      switch ((value ?? "").toLowerCase()) {
+        case "critical":
+          return 4;
+        case "high":
+          return 3;
+        case "medium":
+          return 2;
+        case "low":
+          return 1;
+        default:
+          return 0;
+      }
+    }
+
+    async function loadApprovals(now: number) {
+      if (
+        now - approvalsFetchedAtRef.current < APPROVAL_REFRESH_INTERVAL &&
+        approvalsFetchedAtRef.current > 0
+      ) {
+        return approvalsRef.current;
+      }
+
+      try {
+        const pending = await listApprovals();
+        const byAgent: Record<string, AgentApprovalSummary> = {};
+
+        for (const approval of pending) {
+          const agentId = approval.agent_id || approval.owner_agent_id;
+          if (!agentId) continue;
+
+          const createdAt = createdAtMs(approval.created_at) ?? undefined;
+          const existing = byAgent[agentId];
+          if (!existing) {
+            byAgent[agentId] = {
+              count: 1,
+              firstRequestId: approval.request_id,
+              firstToolName: approval.tool_name,
+              severity: approval.severity,
+              createdAt,
+              timeoutSeconds: approval.timeout_seconds,
+            };
+            continue;
+          }
+
+          existing.count += 1;
+          if (
+            severityRank(approval.severity) > severityRank(existing.severity)
+          ) {
+            existing.severity = approval.severity;
+          }
+          if (
+            createdAt !== undefined &&
+            (existing.createdAt === undefined || createdAt < existing.createdAt)
+          ) {
+            existing.firstRequestId = approval.request_id;
+            existing.firstToolName = approval.tool_name;
+            existing.createdAt = createdAt;
+            existing.timeoutSeconds = approval.timeout_seconds;
+          }
+        }
+
+        approvalsRef.current = byAgent;
+        approvalsFetchedAtRef.current = now;
+      } catch {
+        // Older or customized QwenPaw builds may not expose approval listing.
+        approvalsRef.current = {};
+        approvalsFetchedAtRef.current = now;
+      }
+
+      return approvalsRef.current;
+    }
+
     async function poll(): Promise<void> {
       try {
         const roster = await listAgents();
+        const now = Date.now();
+        const approvals = await loadApprovals(now);
         const views = await Promise.all(
           roster.map(async (agent): Promise<AgentView> => {
             if (!agent.enabled) {
               return {
                 ...agent,
                 runtime: { ...IDLE_STATUS, status: "disabled" },
+                approval: undefined,
                 stale: false,
               };
             }
             try {
               const runtime = await getAgentStatus(agent.id);
-              return { ...agent, runtime, stale: false };
+              return {
+                ...agent,
+                runtime,
+                approval: approvals[agent.id],
+                stale: false,
+              };
             } catch {
-              return { ...agent, runtime: { ...IDLE_STATUS }, stale: true };
+              return {
+                ...agent,
+                runtime: { ...IDLE_STATUS },
+                approval: approvals[agent.id],
+                stale: true,
+              };
             }
           }),
         );
@@ -70,7 +180,6 @@ export function useAgentStatuses(
         // that is running OR was active within the recent window (not just
         // currently-running ones). This keeps the request count bounded to
         // recently-busy desks while still catching finished dispatches.
-        const now = Date.now();
         const recentlyActive = (v: AgentView): boolean => {
           if (v.runtime.status === "running") return true;
           const last = Math.max(
